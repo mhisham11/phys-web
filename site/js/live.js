@@ -351,10 +351,10 @@ function liveLobbyHTML() {
 
   const notice = offline
     ? `<div class="offline-note">
-         <p class="kicker">Live server unreachable</p>
-         <h3>Multiplayer needs the game server.</h3>
-         <p class="muted">The library works offline, but live matches need the full stack running
-            (<code>docker compose up</code>). The page will reconnect by itself.</p>
+         <p class="kicker">Live is taking a nap</p>
+         <h3>Uh oh — the match server is cooked right now.</h3>
+         <p class="muted">Totally not your fault. Everything else on the page still works, and live duels will be
+            back the second the server stops having its moment — this page keeps retrying on its own.</p>
          <button class="btn small" data-retry>Try again</button>
        </div>`
     : '';

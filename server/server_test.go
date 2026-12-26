@@ -482,23 +482,34 @@ func onlineNames(v any) map[string]bool {
 	return out
 }
 
-func TestWSRejectsForeignOrigin(t *testing.T) {
-	_, srv := newTestServer(t)
-	host := strings.TrimPrefix(srv.URL, "http://")
+func TestWSOriginLockdown(t *testing.T) {
+	old := wsAllowedOrigins
+	wsAllowedOrigins = parseAllowedOrigins("https://allowed.example, other.example")
+	t.Cleanup(func() { wsAllowedOrigins = old })
 
-	// foreign origin → handshake refused
+	_, srv := newTestServer(t)
+
+	// foreign origin → refused while the lock is on
 	bad := http.Header{"Origin": {"https://evil.example"}}
 	if c, resp, err := websocket.DefaultDialer.Dial(wsURL(srv), bad); err == nil {
 		_ = c.Close()
-		t.Fatal("foreign origin was accepted")
+		t.Fatal("foreign origin accepted while WS_ALLOWED_ORIGINS is set")
 	} else if resp == nil || resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 for foreign origin, got %v (%v)", resp, err)
+		t.Fatalf("expected 403, got %v (%v)", resp, err)
 	}
 
-	// same origin → accepted
-	good := http.Header{"Origin": {"http://" + host}}
+	// listed origin is fine even when a proxy rewrote Host to an internal address
+	good := http.Header{"Origin": {"https://allowed.example"}, "Host": {"10.60.7.82:8778"}}
 	if c, _, err := websocket.DefaultDialer.Dial(wsURL(srv), good); err != nil {
-		t.Fatalf("same-origin handshake failed: %v", err)
+		t.Fatalf("allow-listed origin rejected: %v", err)
+	} else {
+		_ = c.Close()
+	}
+
+	// with the lock off (default) any origin may connect
+	wsAllowedOrigins = map[string]bool{}
+	if c, _, err := websocket.DefaultDialer.Dial(wsURL(srv), bad); err != nil {
+		t.Fatalf("default policy should allow: %v", err)
 	} else {
 		_ = c.Close()
 	}

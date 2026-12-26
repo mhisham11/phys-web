@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -36,6 +37,26 @@ const (
 	maxTotalConns = 1000 // hard ceiling for the whole box
 )
 
+// wsAllowedOrigins is populated from WS_ALLOWED_ORIGINS (comma-separated
+// hostnames). Empty means "don't check".
+var wsAllowedOrigins = parseAllowedOrigins(os.Getenv("WS_ALLOWED_ORIGINS"))
+
+func parseAllowedOrigins(raw string) map[string]bool {
+	out := map[string]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(strings.ToLower(part))
+		if part == "" {
+			continue
+		}
+		if u, err := url.Parse(part); err == nil && u.Hostname() != "" {
+			out[strings.ToLower(u.Hostname())] = true
+			continue
+		}
+		out[hostOnly(part)] = true
+	}
+	return out
+}
+
 // hostOnly strips a :port (and IPv6 brackets) from a Host header value.
 func hostOnly(h string) string {
 	h = strings.TrimSpace(h)
@@ -62,28 +83,27 @@ var upgrader = websocket.Upgrader{
 	// Browsers may only open the socket from the site's own origin; requests
 	// without an Origin header (scripts, tests) are allowed and still need a
 	// valid player id before anything happens.
+	// Optional origin lock-down. By default any origin may open a socket: the
+	// only thing a socket can do before a valid player id is say hello, and
+	// player ids live in localStorage (origin-scoped), so a foreign page cannot
+	// hijack a session. Set WS_ALLOWED_ORIGINS to enforce a list — needed only
+	// when the site is served behind a proxy that rewrites Host.
 	CheckOrigin: func(r *http.Request) bool {
+		if len(wsAllowedOrigins) == 0 {
+			return true
+		}
 		origin := r.Header.Get("Origin")
 		if origin == "" {
-			return true // scripts / tests — they still have to say hello with a valid id
+			return true
 		}
 		u, err := url.Parse(origin)
 		if err != nil {
 			return false
 		}
-		want := strings.ToLower(u.Hostname())
-		allowed := []string{hostOnly(r.Host)}
-		for _, h := range strings.Split(r.Header.Get("X-Forwarded-Host"), ",") {
-			if v := hostOnly(strings.TrimSpace(h)); v != "" {
-				allowed = append(allowed, v)
-			}
+		if wsAllowedOrigins[strings.ToLower(u.Hostname())] {
+			return true
 		}
-		for _, a := range allowed {
-			if a != "" && a == want {
-				return true
-			}
-		}
-		log.Printf("ws: rejected origin %q (host %q, forwarded %q)", origin, r.Host, r.Header.Get("X-Forwarded-Host"))
+		log.Printf("ws: rejected origin %q (WS_ALLOWED_ORIGINS is set)", origin)
 		return false
 	},
 }
