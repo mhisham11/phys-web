@@ -481,3 +481,63 @@ func onlineNames(v any) map[string]bool {
 	}
 	return out
 }
+
+func TestWSRejectsForeignOrigin(t *testing.T) {
+	_, srv := newTestServer(t)
+	host := strings.TrimPrefix(srv.URL, "http://")
+
+	// foreign origin → handshake refused
+	bad := http.Header{"Origin": {"https://evil.example"}}
+	if c, resp, err := websocket.DefaultDialer.Dial(wsURL(srv), bad); err == nil {
+		_ = c.Close()
+		t.Fatal("foreign origin was accepted")
+	} else if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for foreign origin, got %v (%v)", resp, err)
+	}
+
+	// same origin → accepted
+	good := http.Header{"Origin": {"http://" + host}}
+	if c, _, err := websocket.DefaultDialer.Dial(wsURL(srv), good); err != nil {
+		t.Fatalf("same-origin handshake failed: %v", err)
+	} else {
+		_ = c.Close()
+	}
+}
+
+func TestWSConnectionCapPerIP(t *testing.T) {
+	_, srv := newTestServer(t)
+	var conns []*websocket.Conn
+	for i := 0; i < maxConnsPerIP; i++ {
+		c, _, err := websocket.DefaultDialer.Dial(wsURL(srv), nil)
+		if err != nil {
+			t.Fatalf("connection %d failed early: %v", i+1, err)
+		}
+		conns = append(conns, c)
+	}
+	defer func() {
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	}()
+	if c, resp, err := websocket.DefaultDialer.Dial(wsURL(srv), nil); err == nil {
+		_ = c.Close()
+		t.Fatalf("connection %d was accepted past the cap", maxConnsPerIP+1)
+	} else if resp == nil || resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 past the cap, got %v (%v)", resp, err)
+	}
+}
+
+func TestChallengeRateLimit(t *testing.T) {
+	h, _ := newTestServer(t)
+	for i := 0; i < 5; i++ {
+		if !h.allowChallengeLocked("spammer-001") {
+			t.Fatalf("challenge %d blocked too early", i+1)
+		}
+	}
+	if h.allowChallengeLocked("spammer-001") {
+		t.Fatal("6th challenge within 15s should be blocked")
+	}
+	if !h.allowChallengeLocked("someone-else") {
+		t.Fatal("rate limit leaked to another player")
+	}
+}

@@ -219,3 +219,28 @@ func TestLoadAIConfigTokenCap(t *testing.T) {
 		t.Fatalf("expected default on garbage, got %d", got)
 	}
 }
+
+func TestAIRateLimitsPerIPAndGlobal(t *testing.T) {
+	mock := &aiMock{}
+	ai, _ := newTestAI(t, mock)
+
+	for i := 0; i < 20; i++ {
+		if !ai.allowIP("203.0.113.7") {
+			t.Fatalf("IP blocked too early at %d", i+1)
+		}
+	}
+	if ai.allowIP("203.0.113.7") {
+		t.Fatal("21st message from one IP should be blocked")
+	}
+	if !ai.allowIP("198.51.100.9") {
+		t.Fatal("a different IP must not be affected")
+	}
+	for i := 0; i < 240; i++ {
+		if !ai.allowGlobal() {
+			t.Fatalf("global cap hit too early at %d", i+1)
+		}
+	}
+	if ai.allowGlobal() {
+		t.Fatal("241st message in a minute should be blocked globally")
+	}
+}

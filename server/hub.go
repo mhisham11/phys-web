@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	mrand "math/rand"
+	"net"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -28,12 +30,39 @@ var (
 const (
 	maxNameLen     = 18
 	leaderboardCap = 50
+
+	maxConnsPerIP = 12  // sockets a single address may hold open
+	maxTotalConns = 400 // hard ceiling for the whole box
 )
+
+// clientIP is the real visitor address (nginx sets X-Real-IP for us).
+func clientIP(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+		return v
+	}
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
 
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  4096,
 	WriteBufferSize: 4096,
-	CheckOrigin:     func(r *http.Request) bool { return true },
+	// Browsers may only open the socket from the site's own origin; requests
+	// without an Origin header (scripts, tests) are allowed and still need a
+	// valid player id before anything happens.
+	CheckOrigin: func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true
+		}
+		u, err := url.Parse(origin)
+		if err != nil {
+			return false
+		}
+		return strings.EqualFold(u.Host, r.Host)
+	},
 }
 
 /* ---------------------------------------------------------------- client */
@@ -44,6 +73,7 @@ type client struct {
 	send chan []byte
 	pid  string
 	name string
+	ip   string
 }
 
 func (c *client) push(v any) {
@@ -126,6 +156,8 @@ type hub struct {
 	rnd        *mrand.Rand
 	conns      map[*client]struct{}            // every open socket
 	byPid      map[string]map[*client]struct{} // pid → its sockets (one player may have several tabs)
+	connsByIP  map[string]int                  // open sockets per address
+	challTimes map[string][]time.Time          // recent challenge sends per player
 	challenges map[string]*challenge
 	byTarget   map[string]string // target pid → pending challenge id
 	matches    map[string]*match
@@ -188,6 +220,8 @@ func NewHub(store *Store, bank *Bank) *hub {
 		rnd:        mrand.New(mrand.NewSource(time.Now().UnixNano())),
 		conns:      map[*client]struct{}{},
 		byPid:      map[string]map[*client]struct{}{},
+		connsByIP:  map[string]int{},
+		challTimes: map[string][]time.Time{},
 		challenges: map[string]*challenge{},
 		byTarget:   map[string]string{},
 		matches:    map[string]*match{},
@@ -389,14 +423,42 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+func (h *hub) reserveSlot(ip string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.conns) >= maxTotalConns || h.connsByIP[ip] >= maxConnsPerIP {
+		return false
+	}
+	h.connsByIP[ip]++
+	return true
+}
+
+func (h *hub) releaseSlot(ip string) {
+	h.mu.Lock()
+	if h.connsByIP[ip] > 0 {
+		h.connsByIP[ip]--
+		if h.connsByIP[ip] == 0 {
+			delete(h.connsByIP, ip)
+		}
+	}
+	h.mu.Unlock()
+}
+
 func (h *hub) HandleWS(w http.ResponseWriter, r *http.Request) {
-	conn, err := upgrader.Upgrade(w, r, nil)
-	if err != nil {
+	ip := clientIP(r)
+	if !h.reserveSlot(ip) {
+		http.Error(w, "Too many connections from this address — try again in a moment.", http.StatusTooManyRequests)
 		return
 	}
-	c := &client{hub: h, conn: conn, send: make(chan []byte, 64)}
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		h.releaseSlot(ip)
+		return
+	}
+	c := &client{hub: h, conn: conn, send: make(chan []byte, 64), ip: ip}
 	go c.writePump()
 	c.readPump()
+	h.releaseSlot(ip)
 }
 
 /* ------------------------------------------------------------- dispatch */
@@ -547,6 +609,11 @@ func (h *hub) cmdChallenge(c *client, to string) {
 		c.push(errorMsg("One of you is already in a match."))
 		return
 	}
+	if !h.allowChallengeLocked(c.pid) {
+		h.mu.Unlock()
+		c.push(errorMsg("Slow down — too many challenges in a row."))
+		return
+	}
 	if oldID, ok := h.byTarget[to]; ok {
 		h.cancelChallengeLocked(oldID, "replaced")
 	}
@@ -566,6 +633,19 @@ func (h *hub) cmdChallenge(c *client, to string) {
 		"total": matchQuestions, "seconds": int(challengeTTL / time.Second),
 	})
 	c.push(map[string]any{"t": "challenge_sent", "challengeId": id, "to": toCard})
+}
+
+// allowChallengeLocked rate-limits challenge sends: 5 per 15 seconds per player.
+func (h *hub) allowChallengeLocked(pid string) bool {
+	now := time.Now()
+	ts := h.challTimes[pid]
+	cut := 0
+	for cut < len(ts) && now.Sub(ts[cut]) > 15*time.Second {
+		cut++
+	}
+	ts = append(ts[cut:], now)
+	h.challTimes[pid] = ts
+	return len(ts) <= 5
 }
 
 func (h *hub) cancelChallengeLocked(id, reason string) {

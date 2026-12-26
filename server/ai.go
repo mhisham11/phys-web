@@ -141,6 +141,8 @@ type AI struct {
 
 	mu       sync.Mutex
 	recent   map[string][]time.Time
+	byIP     map[string][]time.Time
+	global   []time.Time
 	inflight map[string]bool
 }
 
@@ -155,6 +157,7 @@ func newAIWithConfig(cfg AIConfig, store *Store) *AI {
 		docs:     loadFormulaDocs(),
 		client:   &http.Client{Timeout: 60 * time.Second},
 		recent:   map[string][]time.Time{},
+		byIP:     map[string][]time.Time{},
 		inflight: map[string]bool{},
 	}
 }
@@ -164,6 +167,34 @@ const (
 	aiWindow  = time.Minute
 	aiMaxHits = 30
 )
+
+// allowIP caps one address at 20 chat messages per minute and the whole box at
+// 240 per minute — generous for real use, useless for a runaway script.
+func (a *AI) allowIP(ip string) bool {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	ts := a.byIP[ip]
+	cut := 0
+	for cut < len(ts) && now.Sub(ts[cut]) > aiWindow {
+		cut++
+	}
+	ts = append(ts[cut:], now)
+	a.byIP[ip] = ts
+	return len(ts) <= 20
+}
+
+func (a *AI) allowGlobal() bool {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cut := 0
+	for cut < len(a.global) && now.Sub(a.global[cut]) > aiWindow {
+		cut++
+	}
+	a.global = append(a.global[cut:], now)
+	return len(a.global) <= 240
+}
 
 func (a *AI) allow(pid string) bool {
 	now := time.Now()
@@ -267,7 +298,7 @@ func (a *AI) HandleChat(w http.ResponseWriter, r *http.Request) {
 	if rs := []rune(msg); len(rs) > 800 {
 		msg = string(rs[:800])
 	}
-	if !a.allow(pid) {
+	if !a.allow(pid) || !a.allowIP(clientIP(r)) || !a.allowGlobal() {
 		writeJSONStatus(w, http.StatusTooManyRequests, map[string]any{"error": "Slow down a little — too many messages in a minute."})
 		return
 	}
