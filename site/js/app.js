@@ -1659,7 +1659,7 @@ function renderAbout() {
           <h2>What's inside</h2>
           <p>${TOTAL} formulas across all six topics plus the maths and practical skills the syllabus expects. Every card
             carries a clickable pyramid, its rearrangements, a worked example and the mistake people usually make.
-            On top of the cards: flashcards, a quiz with <span id="aboutQuestions">314</span> generated questions, live
+            On top of the cards: flashcards, a quiz with <span id="aboutQuestions">261</span> generated questions, live
             one-on-one duels with a leaderboard, and an AI study assistant that knows which formula you have open.</p>
         </section>
 
