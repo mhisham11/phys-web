@@ -334,6 +334,11 @@ def main():
         b.js("document.querySelector('#quizStart').click()")
         time.sleep(0.4)
         check("quiz question shows", b.js("quiz.screen") == "question" and b.js("!!document.querySelector('.quiz-prompt')"))
+        check("quiz options are readable (not squeezed)", b.js("""(() => { const o = document.querySelector('.option'), h = o && o.querySelector('.opt-html');
+              if (!o || !h) return false; const r = o.getBoundingClientRect(), q = h.getBoundingClientRect();
+              return q.width > r.width * 0.5 && r.height < 140; })()"""),
+              b.js("Math.round((document.querySelector('.option')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)"))
+        check("quiz options are lettered A-D", b.js("[...document.querySelectorAll('.option .opt-key')].map(e => e.textContent).join('')") == "ABCD")
         b.shot("08-quiz-question.png")
         for i in range(5):
             if b.js("quiz.screen") != "question":

@@ -1387,7 +1387,11 @@ function renderQuizQuestion(root) {
             if (o.ok) cls = 'correct';
             else if (quiz.selected === i) cls = 'wrong';
           }
-          return `<button class="option ${cls}" data-opt="${i}" ${quiz.answered ? 'disabled' : ''}><span class="opt-html">${o.html}</span></button>`;
+          const key = 'ABCD'[i] || '';
+          return `<button class="option ${cls}" data-opt="${i}" ${quiz.answered ? 'disabled' : ''}>
+              <span class="opt-key mono">${key}</span>
+              <span class="opt-html">${o.html}</span>
+            </button>`;
         }).join('')}
       </div>`;
 
