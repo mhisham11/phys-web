@@ -1345,9 +1345,9 @@ sup, sub { font-size: .68em; line-height: 0; }
 .about-keys span { margin-left: 6px; }
 .about-side { position: sticky; top: calc(var(--header) + 26px); display: flex; flex-direction: column; gap: 16px; }
 .about-credit { padding: 22px; }
-.about-name { margin: 8px 0 2px; font-family: var(--math); font-style: italic; font-size: 2.05rem; line-height: 1.05; letter-spacing: -.01em; }
-.about-built { color: var(--dim); font-size: .9rem; }
-.about-built b { color: var(--text); font-weight: 600; }
+.about-name { margin: 8px 0 4px; font-family: var(--font); font-style: normal; font-weight: 650; font-size: 1.55rem; line-height: 1.1; letter-spacing: -.025em; }
+.about-built { margin: 0; font-family: var(--math); font-style: italic; font-size: 1.05rem; line-height: 1.4; color: var(--dim); }
+.about-built b { color: var(--text); font-weight: 600; font-style: italic; }
 .about-rule { border: 0; border-top: 1px solid var(--rule); margin: 16px 0 12px; }
 .about-meta { color: var(--dim); font-size: .8rem; line-height: 1.65; }
 .about-meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
@@ -1359,6 +1359,106 @@ sup, sub { font-size: .68em; line-height: 0; }
 @media (max-width: 900px) {
   .about-grid { grid-template-columns: 1fr; gap: 22px; }
   .about-side { position: static; }
+}
+
+/* ============================================================
+   FIRST-RUN WELCOME + QUICK TOUR
+   ============================================================ */
+body.modal-open { overflow: hidden; }
+
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 5, 4, .74);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: rise .22s ease;
+}
+.welcome[hidden] { display: none; }
+.welcome-card {
+  width: min(560px, 100%);
+  padding: 30px 28px 22px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-lg);
+  background: var(--ink-2);
+  box-shadow: 0 34px 90px -34px rgba(0, 0, 0, .95);
+}
+.welcome-card h2 {
+  margin: 12px 0 10px;
+  font-size: clamp(1.45rem, 3vw, 1.95rem);
+  font-weight: 650;
+  letter-spacing: -.03em;
+}
+.welcome-lede { margin-bottom: 22px; color: var(--dim); font-size: .93rem; line-height: 1.62; }
+.welcome-lede b { color: var(--text); font-weight: 600; }
+.welcome-row { display: flex; gap: 8px; margin-top: 9px; }
+.welcome-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--text);
+  font: 500 .98rem/1 var(--font);
+  outline: none;
+}
+.welcome-row input::placeholder { color: var(--faint); font-weight: 400; }
+.welcome-row input:focus { border-color: var(--accent); }
+.welcome-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.welcome-hint {
+  font: 500 9.5px/1.4 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.tour-tip {
+  position: fixed;
+  z-index: 140;
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px 16px 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow: 0 26px 70px -26px rgba(0, 0, 0, .95);
+  animation: rise .18s ease;
+}
+.tour-tip[hidden] { display: none; }
+.tour-tip .kicker { color: var(--accent); }
+.tour-tip h3 { margin: 7px 0 6px; font-size: 1.03rem; font-weight: 640; letter-spacing: -.02em; }
+.tour-tip p { margin: 0; color: var(--dim); font-size: .85rem; line-height: 1.55; }
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.tour-actions { display: flex; gap: 6px; }
+.tour-ring {
+  position: relative;
+  z-index: 130;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px rgba(227, 82, 57, .2) !important;
+  border-radius: 6px;
+}
+
+@media (max-width: 720px) {
+  .welcome-card { padding: 24px 18px 18px; }
+  .welcome-row { flex-direction: column; }
+  .welcome-row .btn { height: 42px; }
 }
 
 /* ============================================================

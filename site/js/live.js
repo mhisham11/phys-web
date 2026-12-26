@@ -718,6 +718,7 @@ function liveRename(raw) {
   if (!name) { toast('Type a name first'); return; }
   LIVE.nameDraft = name;
   LIVE.name = name;
+  if (LIVE.you) LIVE.you.name = name;
   store.set('name', name);
   if (LIVE.status !== 'online') { toast('Offline — name saved for when the server is back'); return; }
   liveSend({ t: 'rename', name });

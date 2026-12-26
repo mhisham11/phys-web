@@ -37,6 +37,9 @@ def main():
     b = Browser(width=1400, height=950, port=9345)
     try:
         b.goto(BASE + "/#/formulas", 1.2)
+        b.js("localStorage.setItem('pf.v1.onboarded','true'); localStorage.setItem('pf.v1.name','Tester'); 1")
+        b.send("Page.reload", {})
+        time.sleep(0.9)
         # fresh conversation for this browser profile
         b.js("localStorage.removeItem('pf.v1.chat'); 1")
 

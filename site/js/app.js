@@ -196,7 +196,7 @@ function renderHero() {
   $('#hero').innerHTML = `
     <div class="hero-copy">
       <p class="eyebrow">Cambridge IGCSE <span>·</span> Physics 0625 <span>·</span> Syllabus 2023–2028</p>
-      <h1>Every formula for <em>IGCSE Physics 0625</em>.</h1>
+      <h1><em>Every</em> formula for IGCSE Physics 0625.</h1>
       <p class="lede">${TOTAL} equations, checked against the official syllabus and paired with their rearrangements,
         units, a worked example and an exam tip. <span class="hide-sm">Core and Extended content is labelled throughout.</span></p>
       <div class="hero-actions">
@@ -1786,6 +1786,7 @@ function renderAbout() {
           <div><dt>Quiz questions</dt><dd id="aboutQuestionCount">—</dd></div>
           <div><dt>Topics</dt><dd>${TOPICS.filter((t) => t.id !== 'tm').length}</dd></div>
         </dl>
+        <button class="btn small" id="tourStart" type="button">Take the 30-second tour</button>
         <p class="about-fine">Formula Lab is an independent revision project. It is not affiliated with or endorsed by
           Cambridge Assessment International Education. Always check against your official syllabus and your teacher.</p>
       </aside>

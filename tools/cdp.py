@@ -151,6 +151,11 @@ def main():
     try:
         print("== 1. load home ==")
         b.goto(BASE + "/#/formulas", 1.4)
+        # fresh profile: dismiss the first-run welcome so the suite starts clean
+        b.js("localStorage.setItem('pf.v1.onboarded','true'); localStorage.setItem('pf.v1.name','Harness'); 1")
+        b.send("Page.reload", {})
+        time.sleep(1.0)
+        b.drain(0.2)
         check("page title", "0625" in b.js("document.title"), b.js("document.title"))
         n = b.js("document.querySelectorAll('#cards .card').length")
         check("all formula cards render", n == b.js("TOTAL"), f"{n} cards")

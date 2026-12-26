@@ -10,11 +10,11 @@
   <meta property="og:title" content="Formula Lab — IGCSE Physics 0625">
   <meta property="og:description" content="Every 0625 formula with clickable pyramids, worked examples, flashcards, a quiz, and live matches against other people studying right now.">
   <meta property="og:type" content="website">
-  <link rel="icon" href="assets/favicon.svg?v=7" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.svg?v=9" type="image/svg+xml">
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/source-serif-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -88,6 +88,26 @@
     </p>
   </footer>
 
+  <div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-card">
+      <p class="kicker">Welcome to Formula Lab</p>
+      <h2 id="welcomeTitle">Pick a name for the leaderboard.</h2>
+      <p class="welcome-lede">No account needed. A name lets you play <b>Live</b> matches — five quick questions
+        against whoever else is revising right now, <b>+1 point</b> for a win. You can change it any time from the Live tab.</p>
+      <form id="welcomeForm" autocomplete="off">
+        <label class="kicker" for="welcomeName">Display name</label>
+        <div class="welcome-row">
+          <input id="welcomeName" maxlength="18" placeholder="e.g. Newton 42" spellcheck="false" autocomplete="off">
+          <button class="btn primary" type="submit">Save name</button>
+        </div>
+      </form>
+      <div class="welcome-foot">
+        <button class="link-btn" id="welcomeSkip" type="button">Just browsing — skip</button>
+        <span class="welcome-hint">Live · 5 questions · 20s each · most correct wins</span>
+      </div>
+    </div>
+  </div>
+
   <div class="chat-backdrop" id="chatBackdrop"></div>
   <aside class="chat" id="chat" aria-label="Study assistant" aria-hidden="true">
     <header class="chat-head">
@@ -113,9 +133,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/data.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
-  <script src="js/live.js?v=7"></script>
-  <script src="js/chat.js?v=7"></script>
+  <script src="js/data.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
+  <script src="js/live.js?v=9"></script>
+  <script src="js/chat.js?v=9"></script>
+  <script src="js/onboard.js?v=9"></script>
 </body>
 </html>

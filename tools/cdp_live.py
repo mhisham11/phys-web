@@ -43,6 +43,9 @@ def main():
     try:
         print("== connect both browsers ==")
         a.goto(BASE + "/#/live", 1.2)
+        a.js("localStorage.setItem('pf.v1.onboarded','true'); localStorage.setItem('pf.v1.name','Tester'); 1")
+        a.send("Page.reload", {})
+        time.sleep(0.9)
         b.goto(BASE + "/#/live", 1.2)
         check("A connected", wait(lambda: a.js("LIVE.status === 'online'"), 10))
         check("B connected", wait(lambda: b.js("LIVE.status === 'online'"), 10))
