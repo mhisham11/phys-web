@@ -794,7 +794,7 @@ sup, sub { font-size: .68em; line-height: 0; }
 /* ============================================================
    SUB-PAGES
    ============================================================ */
-#view-pyramids, #view-study, #view-quiz, #view-live, #view-tools {
+#view-pyramids, #view-study, #view-quiz, #view-live, #view-tools, #view-about {
   max-width: 1320px;
   margin: 0 auto;
   padding: 0 var(--pad) 84px;
@@ -1332,6 +1332,34 @@ sup, sub { font-size: .68em; line-height: 0; }
 .tip-panel ul { margin: 0; padding-left: 18px; font-size: .89rem; line-height: 1.8; color: var(--dim); }
 .tip-panel li em { font-style: normal; color: var(--text); font-weight: 560; }
 .tip-panel li + li { margin-top: 4px; }
+
+/* ---------- about ---------- */
+.about-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 44px; align-items: start; }
+.about-block { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--rule); }
+.about-block:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.about-block h2 { font-size: 1.14rem; font-weight: 640; letter-spacing: -.02em; margin-bottom: 10px; }
+.about-block p { max-width: 68ch; color: var(--dim); font-size: .92rem; line-height: 1.68; }
+.about-block .badge { vertical-align: 1px; margin: 0 1px; }
+.about-keys { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 9px; }
+.about-keys li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: .86rem; color: var(--dim); }
+.about-keys span { margin-left: 6px; }
+.about-side { position: sticky; top: calc(var(--header) + 26px); display: flex; flex-direction: column; gap: 16px; }
+.about-credit { padding: 22px; }
+.about-name { margin: 8px 0 2px; font-family: var(--math); font-style: italic; font-size: 2.05rem; line-height: 1.05; letter-spacing: -.01em; }
+.about-built { color: var(--dim); font-size: .9rem; }
+.about-built b { color: var(--text); font-weight: 600; }
+.about-rule { border: 0; border-top: 1px solid var(--rule); margin: 16px 0 12px; }
+.about-meta { color: var(--dim); font-size: .8rem; line-height: 1.65; }
+.about-meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+.about-meta a:hover { text-decoration-color: var(--accent); }
+.about-fine { color: var(--faint); font-size: .74rem; line-height: 1.6; }
+.footer-credit a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+.footer-credit a:hover { color: var(--text); text-decoration-color: var(--accent); }
+
+@media (max-width: 900px) {
+  .about-grid { grid-template-columns: 1fr; gap: 22px; }
+  .about-side { position: static; }
+}
 
 /* ============================================================
    AI TUTOR DRAWER

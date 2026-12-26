@@ -10,8 +10,8 @@ with a small Go service for the live game and the AI proxy.
 > **Self-hosted only.** This repository is not a public deployment — nothing is running for you at a
 > URL. Run it on your own machine or server with Docker Compose (below).
 >
-> **Made with AI.** The whole project — code, content, design and tests — was built entirely with
-> DeepSeek Flash 1214.
+> **Made by Hisham, built with DeepSeek latest.** The whole project — code, content, design and tests — was
+> written with DeepSeek's latest model.
 
 ---
 
@@ -220,7 +220,7 @@ python3 cdp_chat.py                     # 20 checks: open, context, reply, histo
 
 ---
 
-## Built with
+## Credits
 
-The project was made entirely with **DeepSeek Flash 1214** — implementation, the 0625 formula
-content, the visual design and the test suites.
+Made by **Hisham**. Built with **DeepSeek latest** — implementation, the 0625 formula content, the
+visual design and the test suites.

@@ -511,6 +511,16 @@ def main():
         check("all visible buttons/links have a name", unnamed == 0, f"{unnamed} unnamed")
         check("html lang set", b.js("document.documentElement.lang") == "en")
 
+        print("== 14b. about page ==")
+        b.goto(BASE + "/#/about", 1.0)
+        check("about heading", "What this is" in b.js("document.querySelector('#view-about h1').textContent"))
+        check("about credit: Hisham", "Hisham" in b.js("document.querySelector('.about-credit').textContent"))
+        check("about credit: DeepSeek latest", "DeepSeek latest" in b.js("document.querySelector('.about-credit').textContent"))
+        check("about nav tab active", b.js("document.querySelector('.nav a.active') && document.querySelector('.nav a.active').dataset.nav") == "about")
+        check("about metrics filled", b.js("document.querySelector('#aboutQuestionCount').textContent") not in ("", "—"))
+        check("about no overflow", b.js("document.documentElement.scrollWidth") <= b.js("window.innerWidth") + 1)
+        b.shot("16-about.png")
+
         errs = b.errors()
         # filter out favicon / network noise that isn't a JS error
         errs = [e for e in errs if "favicon" not in e.lower()]

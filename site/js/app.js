@@ -108,14 +108,15 @@ function grade(e, grade) {
 /* ============================================================
    ROUTER
    ============================================================ */
-const VIEWS = ['formulas', 'pyramids', 'study', 'quiz', 'live', 'tools'];
+const VIEWS = ['formulas', 'pyramids', 'study', 'quiz', 'live', 'tools', 'about'];
 const VIEW_TITLES = {
   formulas: 'Formula Lab — IGCSE Physics 0625 formulas',
   pyramids: 'Formula pyramids — Formula Lab',
   study: 'Study mode — Formula Lab',
   quiz: 'Quiz — Formula Lab',
   live: 'Live — Formula Lab',
-  tools: 'Toolkit — Formula Lab'
+  tools: 'Toolkit — Formula Lab',
+  about: 'About — Formula Lab'
 };
 
 function handleRoute() {
@@ -154,6 +155,7 @@ function showView(view) {
   if (view === 'quiz') renderQuiz();
   if (view === 'live' && typeof renderLive === 'function') renderLive();
   if (view === 'tools') renderTools();
+  if (view === 'about') renderAbout();
 }
 
 function focusCard(id) {
@@ -1707,6 +1709,96 @@ function bindTools() {
   root.addEventListener('change', (ev) => {
     if (ev.target.id === 'convSel') { conv.flipped = false; updateConverter(); }
   });
+}
+
+
+/* ============================================================
+   ABOUT
+   ============================================================ */
+function renderAbout() {
+  const root = $('#view-about');
+  if (!root) return;
+  root.innerHTML = `
+    <div class="page-head">
+      <p class="eyebrow">About</p>
+      <h1>What this is, and <em>who made it</em>.</h1>
+      <p class="lede">Formula Lab is a revision tool for Cambridge IGCSE Physics 0625 — every equation in the syllabus,
+        each with its rearrangements, units, a worked example and an exam tip. No account, no analytics, no ads.</p>
+    </div>
+
+    <div class="about-grid">
+      <div class="about-main">
+        <section class="about-block">
+          <h2>What's inside</h2>
+          <p>${TOTAL} formulas across all six topics plus the maths and practical skills the syllabus expects. Every card
+            carries a clickable pyramid, its rearrangements, a worked example and the mistake people usually make.
+            On top of the cards: flashcards, a quiz with <span id="aboutQuestions">314</span> generated questions, live
+            one-on-one duels with a leaderboard, and an AI study assistant that knows which formula you have open.</p>
+        </section>
+
+        <section class="about-block">
+          <h2>How accurate it is</h2>
+          <p>Each entry is mapped against the official 0625 syllabus for examination in 2023–2025 and 2026–2028, and
+            labelled <span class="badge lvl-core">Core</span> <span class="badge lvl-extended">Extended</span>
+            <span class="badge lvl-derived">Derived</span> <span class="badge lvl-legacy">Legacy</span>
+            <span class="badge lvl-extra">Beyond 0625</span>. The quiz questions and the tutor's reference notes are
+            generated from the same dataset as the cards, so they cannot drift apart.</p>
+        </section>
+
+        <section class="about-block">
+          <h2>How it's built</h2>
+          <p>Hand-written HTML, CSS and JavaScript — no framework, no CDN, no tracking — served by nginx, with a small Go
+            service behind it for the live duels and the AI proxy. Two Docker containers, one JSON file of state, and
+            self-hosted typefaces (Inter, JetBrains Mono, Source Serif 4).</p>
+        </section>
+
+        <section class="about-block">
+          <h2>Privacy</h2>
+          <p>Your progress, stars and player id stay in this browser. Chat history is stored per player on the server so
+            the tutor remembers your thread, and the Clear button wipes it. There is no account, no analytics and no
+            third-party script.</p>
+        </section>
+
+        <section class="about-block">
+          <h2>Keyboard</h2>
+          <ul class="about-keys">
+            <li><kbd>/</kbd> or <kbd>⌘K</kbd><span>search the formulas</span></li>
+            <li><kbd>R</kbd><span>jump to a random formula</span></li>
+            <li><kbd>Space</kbd><span>flip a flashcard</span></li>
+            <li><kbd>1</kbd> <kbd>2</kbd><span>grade a flashcard</span></li>
+            <li><kbd>Esc</kbd><span>clear a search, leave a session, close the assistant</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="about-side">
+        <div class="panel about-credit">
+          <p class="kicker">Made by</p>
+          <p class="about-name">Hisham</p>
+          <p class="about-built">Built with <b>DeepSeek latest</b>.</p>
+          <hr class="about-rule">
+          <p class="about-meta">Open source and self-hostable.<br>
+            <a href="https://github.com/mhisham11/phys-web" target="_blank" rel="noreferrer noopener">Source on GitHub ↗</a></p>
+        </div>
+        <dl class="spec spec-tight">
+          <div><dt>Formulas</dt><dd>${TOTAL}</dd></div>
+          <div><dt>Pyramids</dt><dd>${TRI_ENTRIES.length}</dd></div>
+          <div><dt>Quiz questions</dt><dd id="aboutQuestionCount">—</dd></div>
+          <div><dt>Topics</dt><dd>${TOPICS.filter((t) => t.id !== 'tm').length}</dd></div>
+        </dl>
+        <p class="about-fine">Formula Lab is an independent revision project. It is not affiliated with or endorsed by
+          Cambridge Assessment International Education. Always check against your official syllabus and your teacher.</p>
+      </aside>
+    </div>`;
+
+  fetch('/api/stats').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (d && d.questions) {
+      const count = document.getElementById('aboutQuestionCount');
+      if (count) count.textContent = d.questions;
+      const inline = document.getElementById('aboutQuestions');
+      if (inline) inline.textContent = d.questions;
+    }
+  }).catch(() => {});
 }
 
 /* ============================================================
