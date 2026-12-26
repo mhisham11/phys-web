@@ -46,8 +46,8 @@ def main():
         check("drawer opens", b.js("document.body.classList.contains('chat-open')") is True)
         check("drawer aria", b.js("document.querySelector('#chat').getAttribute('aria-hidden')") == "false")
         check("config says enabled", wait(lambda: b.js("CHAT.enabled === true"), 8), str(b.js("CHAT.enabled")))
-        check("model label shown", "claude-haiku" in b.js("document.querySelector('#chatModel').textContent"),
-              b.js("document.querySelector('#chatModel').textContent"))
+        model_label = b.js("document.querySelector('#chatModel').textContent").strip()
+        check("model label shown", bool(model_label) and model_label != "not connected", model_label)
         check("suggestions shown", b.js("document.querySelectorAll('[data-chat-suggest]').length") >= 3)
         b.shot("chat-01-open.png")
 

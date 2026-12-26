@@ -56,7 +56,7 @@ func newTestAI(t *testing.T, mock *aiMock) (*AI, *Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ai := newAIWithConfig(AIConfig{BaseURL: srv.URL, Model: "~anthropic/claude-haiku-latest", APIKey: "test-key", MaxTokens: 300}, store)
+	ai := newAIWithConfig(AIConfig{BaseURL: srv.URL, Model: "test-model", APIKey: "test-key", MaxTokens: 300}, store)
 	return ai, store
 }
 
@@ -88,7 +88,7 @@ func TestAIChatGroundedAndPersistent(t *testing.T) {
 	if !strings.Contains(out.Reply, "density") {
 		t.Fatalf("unexpected reply: %q", out.Reply)
 	}
-	if out.Model != "~anthropic/claude-haiku-latest" {
+	if out.Model != "test-model" {
 		t.Fatalf("model: %q", out.Model)
 	}
 
@@ -100,7 +100,7 @@ func TestAIChatGroundedAndPersistent(t *testing.T) {
 	first := mock.requests[0]
 	mock.mu.Unlock()
 
-	if first["model"] != "~anthropic/claude-haiku-latest" {
+	if first["model"] != "test-model" {
 		t.Fatalf("model sent upstream: %v", first["model"])
 	}
 	if int(first["max_tokens"].(float64)) != 300 {

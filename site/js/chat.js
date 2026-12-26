@@ -1,6 +1,6 @@
 /* ============================================================
    Formula Lab — study assistant drawer
-   Talks to /api/ai/* (server-side proxy to Hack Club AI).
+   Talks to /api/ai/* (server-side proxy to any OpenAI-compatible provider).
    The API key never reaches the browser; history is stored
    per player on the server and reloaded on open.
    Depends on app.js globals ($, esc, store, toast, BY_ID, strip)

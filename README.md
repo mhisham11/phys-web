@@ -9,6 +9,9 @@ with a small Go service for the live game and the AI proxy.
 
 > **Self-hosted only.** This repository is not a public deployment — nothing is running for you at a
 > URL. Run it on your own machine or server with Docker Compose (below).
+>
+> **Made with AI.** The whole project — code, content, design and tests — was built entirely with
+> DeepSeek Flash 1214.
 
 ---
 
@@ -21,7 +24,7 @@ with a small Go service for the live game and the AI proxy.
 | **Study** | Flashcards with self-grading: name → formula, formula → name, or mixed. Decks for all, a topic, starred, or "needs work". Progress stored in the browser. |
 | **Quiz** | Generated multiple-choice and numerical questions (name → formula, rearranging, units, symbols, 19 calculation generators with tolerance-checked answers and working). |
 | **Live** | See who else is on the site right now, challenge them, and play a 5-question head-to-head match. Same questions for both players, 20 s per question, most correct wins **+1 point**; a tie goes to whoever answered faster. Live score, per-question results, final score, review list, **leaderboard** and recent-match feed. |
-| **Ask (AI)** | A slide-in tutor drawer backed by Claude Haiku (Hack Club AI). It knows which formula card you opened — ask "why is density mass over volume?", get an exam question, or ask for a rearrangement. |
+| **Ask (AI)** | A slide-in tutor drawer backed by any OpenAI-compatible chat model you configure (base URL + model id + key). It knows which formula card you opened — ask "why is density mass over volume?", get an exam question, or ask for a rearrangement. Optional: leave the key empty and the site works without it. |
 | **Toolkit** | Constants, two-way unit converter, prefix multipliers, pyramid explainer, level legend, exam-room habits. |
 | **Print** | A print stylesheet turns the current list into a compact two-column formula sheet. |
 
@@ -46,8 +49,8 @@ To put it behind HTTPS/your own domain, point your reverse proxy at `http://<hos
 already reads `X-Forwarded-For` and the same-origin WebSocket works through a standard proxy.
 
 ```bash
-# AI assistant: put your Hack Club AI key in .env, then recreate the server container
-nano .env                      # AI_API_KEY=...
+# AI assistant (optional): point .env at your OpenAI-compatible provider, then recreate the server
+nano .env                      # AI_BASE_URL, AI_MODEL, AI_API_KEY
 docker compose up -d --force-recreate server
 ```
 
@@ -61,21 +64,23 @@ docker compose up -d --force-recreate server
 Located at the project root, next to `compose.yaml`:
 
 ```
-# /root/Agents/physics-formulas/.env
-AI_BASE_URL=https://ai.hackclub.com/proxy/v1
-AI_MODEL=~anthropic/claude-haiku-latest
-AI_API_KEY=            <-- paste your Hack Club AI key here
-AI_MAX_TOKENS=800
+# .env  (project root, next to compose.yaml — gitignored)
+AI_BASE_URL=https://your-provider.example/v1   # root of the API, without /chat/completions
+AI_MODEL=your-model-id                         # whatever model id that provider expects
+AI_API_KEY=                                    # leave empty to disable the assistant
+AI_MAX_TOKENS=800                              # reply ceiling, 1–8000 (default 800)
 ```
 
-`.env` is gitignored; `.env.example` is the version you can commit. The key is only ever read by
-the Go server — the browser talks to `/api/ai/*`, never to Hack Club directly.
+Any OpenAI-compatible chat-completions API works — OpenAI, OpenRouter, Groq, Together, a local
+Ollama or llama.cpp server, and so on. `.env` is gitignored; `.env.example` in the repo is the
+generic template. The key is only ever read by the Go server — the browser talks to `/api/ai/*`,
+never to your provider directly.
 
 Verify after restarting:
 
 ```bash
 curl -s localhost:8778/api/ai/config
-# {"enabled":true,"maxTokens":800,"model":"~anthropic/claude-haiku-latest"}
+# {"enabled":true,"maxTokens":800,"model":"your-model-id"}
 ```
 
 ---
@@ -83,7 +88,7 @@ curl -s localhost:8778/api/ai/config
 ## AI assistant — how it works
 
 ```
-browser ──POST /api/ai/chat──▶ Go server ──Bearer key──▶ Hack Club AI (OpenAI-compatible)
+browser ──POST /api/ai/chat──▶ Go server ──Bearer key──▶ your LLM provider (OpenAI-compatible)
    ▲                               │
    └──── reply + grounded prompt ◀─┘  history saved per player in data/state.json
 ```
@@ -99,8 +104,8 @@ browser ──POST /api/ai/chat──▶ Go server ──Bearer key──▶ Hac
 * **System prompt.** `tutorPrompt` in `server/ai.go`: IGCSE 0625 tutor, short answers, plain-text
   maths (no LaTeX), no markdown headings, step-by-step method for exam questions, constants fixed
   (g = 9.8, c = 3.0 × 10⁸), no invented syllabus content.
-* **Limits.** 30 messages per minute per player, one in-flight request at a time — generous,
-  since Haiku is cheap.
+* **Limits.** 30 messages per minute per player, one in-flight request at a time — generous, model
+  calls are cheap. `AI_MAX_TOKENS` is clamped to 8000 as a guard against typos.
 * **Endpoints**: `GET /api/ai/config`, `GET /api/ai/history?pid=`, `POST /api/ai/chat`
   `{pid, message, context?}`, `POST /api/ai/reset` `{pid}`.
 * If `AI_API_KEY` is empty the drawer says so and the API returns a clear 503 — the rest of the
@@ -212,3 +217,10 @@ python3 cdp_chat.py                     # 20 checks: open, context, reply, histo
   2026–2028 (Core / Extended / Derived / Legacy labels).
 * Keyboard: `/` or `⌘K` search · `Esc` clear / close / leave · `Space` flip flashcard · `1`/`2` grade ·
   `1–4` answer a quiz question · `R` random formula.
+
+---
+
+## Built with
+
+The project was made entirely with **DeepSeek Flash 1214** — implementation, the 0625 formula
+content, the visual design and the test suites.

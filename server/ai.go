@@ -19,8 +19,8 @@ import (
 
 /* ------------------------------------------------------------- config */
 
-// maxAITokens is the hard ceiling for a single reply (Haiku can do far more,
-// this is just a guard against runaway costs / a typo in .env).
+// maxAITokens is the hard ceiling for a single reply — a guard against
+// runaway costs or a typo in .env, not a limit of any particular model.
 const maxAITokens = 8000
 
 type AIConfig struct {
@@ -30,20 +30,15 @@ type AIConfig struct {
 	MaxTokens int
 }
 
-// LoadAIConfig reads the environment. Defaults target Hack Club AI
-// (OpenAI-compatible), see https://docs.ai.hackclub.com
+// LoadAIConfig reads the environment. Any OpenAI-compatible
+// /chat/completions endpoint works — supply AI_BASE_URL, AI_MODEL and
+// AI_API_KEY; nothing is assumed about the provider.
 func LoadAIConfig() AIConfig {
 	cfg := AIConfig{
 		BaseURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("AI_BASE_URL")), "/"),
 		Model:     strings.TrimSpace(os.Getenv("AI_MODEL")),
 		APIKey:    strings.TrimSpace(os.Getenv("AI_API_KEY")),
 		MaxTokens: 800,
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://ai.hackclub.com/proxy/v1"
-	}
-	if cfg.Model == "" {
-		cfg.Model = "~anthropic/claude-haiku-latest"
 	}
 	if v := strings.TrimSpace(os.Getenv("AI_MAX_TOKENS")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -56,7 +51,7 @@ func LoadAIConfig() AIConfig {
 	return cfg
 }
 
-func (c AIConfig) Enabled() bool { return c.APIKey != "" }
+func (c AIConfig) Enabled() bool { return c.APIKey != "" && c.BaseURL != "" && c.Model != "" }
 
 /* -------------------------------------------------------- formula docs */
 
@@ -164,7 +159,7 @@ func newAIWithConfig(cfg AIConfig, store *Store) *AI {
 	}
 }
 
-// rate limit: 30 messages per minute per player (generous — Haiku is cheap)
+// rate limit: 30 messages per minute per player — generous, calls are cheap
 const (
 	aiWindow  = time.Minute
 	aiMaxHits = 30
@@ -246,7 +241,7 @@ func (a *AI) HandleChat(w http.ResponseWriter, r *http.Request) {
 	}
 	if !a.cfg.Enabled() {
 		writeJSONStatus(w, http.StatusServiceUnavailable, map[string]any{
-			"error": "The assistant is not configured yet. Add AI_API_KEY to .env and restart the stack.",
+			"error": "The assistant is not configured yet. Set AI_BASE_URL, AI_MODEL and AI_API_KEY in .env and restart the stack.",
 		})
 		return
 	}
