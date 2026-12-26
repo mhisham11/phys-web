@@ -124,7 +124,8 @@ type hub struct {
 	store      *Store
 	bank       *Bank
 	rnd        *mrand.Rand
-	clients    map[string]*client // connected players, by pid
+	conns      map[*client]struct{}            // every open socket
+	byPid      map[string]map[*client]struct{} // pid → its sockets (one player may have several tabs)
 	challenges map[string]*challenge
 	byTarget   map[string]string // target pid → pending challenge id
 	matches    map[string]*match
@@ -185,7 +186,8 @@ func NewHub(store *Store, bank *Bank) *hub {
 		store:      store,
 		bank:       bank,
 		rnd:        mrand.New(mrand.NewSource(time.Now().UnixNano())),
-		clients:    map[string]*client{},
+		conns:      map[*client]struct{}{},
+		byPid:      map[string]map[*client]struct{}{},
 		challenges: map[string]*challenge{},
 		byTarget:   map[string]string{},
 		matches:    map[string]*match{},
@@ -241,12 +243,48 @@ func errorMsg(msg string) map[string]any {
 	return map[string]any{"t": "error", "message": msg}
 }
 
+// --- connection bookkeeping (a player may be connected from several tabs) ---
+
+func (h *hub) addConnLocked(c *client) {
+	h.conns[c] = struct{}{}
+	if h.byPid[c.pid] == nil {
+		h.byPid[c.pid] = map[*client]struct{}{}
+	}
+	h.byPid[c.pid][c] = struct{}{}
+}
+
+func (h *hub) removeConnLocked(c *client) {
+	delete(h.conns, c)
+	if set, ok := h.byPid[c.pid]; ok {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(h.byPid, c.pid)
+		}
+	}
+}
+
+func (h *hub) isOnlineLocked(pid string) bool { return len(h.byPid[pid]) > 0 }
+
+func (h *hub) connsLocked(pid string) []*client {
+	set := h.byPid[pid]
+	out := make([]*client, 0, len(set))
+	for c := range set {
+		out = append(out, c)
+	}
+	return out
+}
+
+func (h *hub) onlineCountLocked() int { return len(h.byPid) }
+
+func (h *hub) pushConns(cs []*client, v any) {
+	for _, c := range cs {
+		c.push(v)
+	}
+}
+
 func (h *hub) cardLocked(pid string, status string) map[string]any {
 	p, _ := h.store.Get(pid)
 	name := p.Name
-	if c, ok := h.clients[pid]; ok && c.name != "" {
-		name = c.name
-	}
 	acc := 0
 	if p.Answered > 0 {
 		acc = int(float64(p.Correct)/float64(p.Answered)*100 + 0.5)
@@ -265,8 +303,8 @@ func (h *hub) statusLocked(pid string) string {
 }
 
 func (h *hub) onlineLocked() []map[string]any {
-	out := make([]map[string]any, 0, len(h.clients))
-	for pid := range h.clients {
+	out := make([]map[string]any, 0, h.onlineCountLocked())
+	for pid := range h.byPid {
 		out = append(out, h.cardLocked(pid, h.statusLocked(pid)))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -279,8 +317,8 @@ func (h *hub) onlineLocked() []map[string]any {
 }
 
 func (h *hub) allClientsLocked() []*client {
-	out := make([]*client, 0, len(h.clients))
-	for _, c := range h.clients {
+	out := make([]*client, 0, len(h.conns))
+	for c := range h.conns {
 		out = append(out, c)
 	}
 	return out
@@ -308,7 +346,7 @@ func (h *hub) leaderboardPayloadLocked() map[string]any {
 		"t":       "leaderboard",
 		"players": h.store.Leaderboard(leaderboardCap),
 		"recent":  h.store.Recent(),
-		"online":  len(h.clients),
+		"online":  h.onlineCountLocked(),
 	}
 }
 
@@ -323,7 +361,7 @@ func (h *hub) broadcastLeaderboard() {
 
 func (h *hub) HandleLeaderboard(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
-	online := len(h.clients)
+	online := h.onlineCountLocked()
 	h.mu.Unlock()
 	writeJSON(w, map[string]any{
 		"players": h.store.Leaderboard(leaderboardCap),
@@ -334,7 +372,7 @@ func (h *hub) HandleLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 func (h *hub) HandleStats(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
-	online := len(h.clients)
+	online := h.onlineCountLocked()
 	live := len(h.matches)
 	h.mu.Unlock()
 	writeJSON(w, map[string]any{
@@ -393,13 +431,9 @@ func (h *hub) hello(c *client, rawPID, rawName string) {
 	name := sanitizeName(rawName)
 
 	h.mu.Lock()
-	if old, ok := h.clients[pid]; ok && old != c {
-		delete(h.clients, pid)
-		_ = old.conn.Close() // its readPump will call disconnect, which sees the pid is gone
-	}
 	c.pid = pid
 	c.name = name
-	h.clients[pid] = c
+	h.addConnLocked(c)
 
 	p := h.store.Ensure(pid, name)
 	c.name = p.Name
@@ -503,8 +537,7 @@ func (h *hub) cmdChallenge(c *client, to string) {
 		return
 	}
 	h.mu.Lock()
-	target, ok := h.clients[to]
-	if !ok || to == c.pid {
+	if !h.isOnlineLocked(to) || to == c.pid {
 		h.mu.Unlock()
 		c.push(errorMsg("That player is no longer online."))
 		return
@@ -525,9 +558,10 @@ func (h *hub) cmdChallenge(c *client, to string) {
 
 	fromCard := h.cardLocked(c.pid, "idle")
 	toCard := h.cardLocked(to, "idle")
+	targets := h.connsLocked(to)
 	h.mu.Unlock()
 
-	target.push(map[string]any{
+	h.pushConns(targets, map[string]any{
 		"t": "challenge", "challengeId": id, "from": fromCard,
 		"total": matchQuestions, "seconds": int(challengeTTL / time.Second),
 	})
@@ -546,12 +580,8 @@ func (h *hub) cancelChallengeLocked(id, reason string) {
 	if ch.Timer != nil {
 		ch.Timer.Stop()
 	}
-	if from, ok := h.clients[ch.From]; ok {
-		from.push(map[string]any{"t": "challenge_closed", "challengeId": id, "reason": reason})
-	}
-	if to, ok := h.clients[ch.To]; ok {
-		to.push(map[string]any{"t": "challenge_closed", "challengeId": id, "reason": reason})
-	}
+	h.pushConns(h.connsLocked(ch.From), map[string]any{"t": "challenge_closed", "challengeId": id, "reason": reason})
+	h.pushConns(h.connsLocked(ch.To), map[string]any{"t": "challenge_closed", "challengeId": id, "reason": reason})
 }
 
 func (h *hub) cmdCancelChallenge(c *client, id string) {
@@ -583,18 +613,16 @@ func (h *hub) cmdChallengeResponse(c *client, id string, accept bool) {
 	if ch.Timer != nil {
 		ch.Timer.Stop()
 	}
-	from, fromOK := h.clients[ch.From]
-	to, toOK := h.clients[ch.To]
+	fromConns := h.connsLocked(ch.From)
+	toConns := h.connsLocked(ch.To)
 
 	if !accept {
 		fromName := h.cardLocked(c.pid, "idle")["name"]
 		h.mu.Unlock()
-		if fromOK {
-			from.push(map[string]any{"t": "challenge_declined", "by": map[string]any{"id": c.pid, "name": fromName}})
-		}
+		h.pushConns(fromConns, map[string]any{"t": "challenge_declined", "by": map[string]any{"id": c.pid, "name": fromName}})
 		return
 	}
-	if !fromOK || !toOK || h.matchOf[ch.From] != nil || h.matchOf[ch.To] != nil {
+	if len(fromConns) == 0 || len(toConns) == 0 || h.matchOf[ch.From] != nil || h.matchOf[ch.To] != nil {
 		h.mu.Unlock()
 		c.push(errorMsg("Could not start the match — someone left or is already playing."))
 		return
@@ -605,11 +633,11 @@ func (h *hub) cmdChallengeResponse(c *client, id string, accept bool) {
 	youB := h.cardLocked(m.Players[1], "in_match")
 	h.mu.Unlock()
 
-	from.push(map[string]any{
+	h.pushConns(fromConns, map[string]any{
 		"t": "match_start", "matchId": m.ID, "total": len(m.Questions),
 		"you": youA, "opponent": youB, "startsInMs": startDelay.Milliseconds(),
 	})
-	to.push(map[string]any{
+	h.pushConns(toConns, map[string]any{
 		"t": "match_start", "matchId": m.ID, "total": len(m.Questions),
 		"you": youB, "opponent": youA, "startsInMs": startDelay.Milliseconds(),
 	})
@@ -630,12 +658,6 @@ func (h *hub) newMatchLocked(a, b string) *match {
 	pa, _ := h.store.Get(a)
 	pb, _ := h.store.Get(b)
 	m.Names = [2]string{pa.Name, pb.Name}
-	if ca, ok := h.clients[a]; ok && ca.name != "" {
-		m.Names[0] = ca.name
-	}
-	if cb, ok := h.clients[b]; ok && cb.name != "" {
-		m.Names[1] = cb.name
-	}
 	for i := 0; i < 2; i++ {
 		m.Choices[i] = make([]int, len(qs))
 		m.Times[i] = make([]int64, len(qs))
@@ -651,12 +673,10 @@ func (h *hub) newMatchLocked(a, b string) *match {
 
 /* --------------------------------------------------------------- match */
 
-func (h *hub) matchClientsLocked(m *match) [2]*client {
-	var out [2]*client
+func (h *hub) matchClientsLocked(m *match) [2][]*client {
+	var out [2][]*client
 	for i := 0; i < 2; i++ {
-		if c, ok := h.clients[m.Players[i]]; ok {
-			out[i] = c
-		}
+		out[i] = h.connsLocked(m.Players[i])
 	}
 	return out
 }
@@ -683,15 +703,12 @@ func (h *hub) beginQuestion(matchID string, index int) {
 	h.mu.Unlock()
 
 	for i := 0; i < 2; i++ {
-		if cs[i] == nil {
-			continue
-		}
 		msg := map[string]any{"t": "question", "opponentName": m.Names[1-i],
 			"scores": map[string]any{"you": m.Scores[i], "opp": m.Scores[1-i]}}
 		for k, v := range payload {
 			msg[k] = v
 		}
-		cs[i].push(msg)
+		h.pushConns(cs[i], msg)
 	}
 }
 
@@ -726,12 +743,8 @@ func (h *hub) cmdAnswer(c *client, matchID string, index, choice int) {
 	cs := h.matchClientsLocked(m)
 	h.mu.Unlock()
 
-	if cs[i] != nil {
-		cs[i].push(map[string]any{"t": "answer_ack", "index": index, "choice": choice, "ms": ms})
-	}
-	if cs[1-i] != nil {
-		cs[1-i].push(map[string]any{"t": "opp_progress", "index": index})
-	}
+	h.pushConns(cs[i], map[string]any{"t": "answer_ack", "index": index, "choice": choice, "ms": ms})
+	h.pushConns(cs[1-i], map[string]any{"t": "opp_progress", "index": index})
 	if both {
 		h.resolveQuestion(matchID, false)
 	}
@@ -772,10 +785,7 @@ func (h *hub) resolveQuestion(matchID string, timedOut bool) {
 	h.mu.Unlock()
 
 	for i := 0; i < 2; i++ {
-		if cs[i] == nil {
-			continue
-		}
-		cs[i].push(map[string]any{
+		h.pushConns(cs[i], map[string]any{
 			"t": "question_result", "matchId": matchID, "index": idx, "correct": q.Answer,
 			"you":      map[string]any{"choice": choices[i], "correct": choices[i] == q.Answer, "ms": times[i]},
 			"opp":      map[string]any{"choice": choices[1-i], "correct": choices[1-i] == q.Answer, "ms": times[1-i], "name": oppNames[i], "id": oppIDs[i]},
@@ -888,9 +898,6 @@ func (h *hub) finishMatch(matchID string, forcedWinner int, reason string) {
 	h.mu.Unlock()
 
 	for i := 0; i < 2; i++ {
-		if cs[i] == nil {
-			continue
-		}
 		result := "draw"
 		if winner == i {
 			result = "win"
@@ -907,7 +914,7 @@ func (h *hub) finishMatch(matchID string, forcedWinner int, reason string) {
 		if i == 1 {
 			youPts, oppPts = pb.Points, pa.Points
 		}
-		cs[i].push(map[string]any{
+		h.pushConns(cs[i], map[string]any{
 			"t": "match_end", "matchId": matchID, "result": result, "reason": reason,
 			"scores": map[string]any{"you": m.Scores[i], "opp": m.Scores[1-i]},
 			"you":    map[string]any{"name": m.Names[i], "points": youPts, "delta": deltaYou},
@@ -926,12 +933,18 @@ func (h *hub) disconnect(c *client) {
 		return
 	}
 	h.mu.Lock()
-	cur, ok := h.clients[c.pid]
-	if !ok || cur != c {
+	if _, ok := h.conns[c]; !ok {
 		h.mu.Unlock()
 		return
 	}
-	delete(h.clients, c.pid)
+	h.removeConnLocked(c)
+
+	// another tab of the same player is still connected — stay online
+	if h.isOnlineLocked(c.pid) {
+		h.mu.Unlock()
+		h.broadcastPresence()
+		return
+	}
 
 	if m := h.matchOf[c.pid]; m != nil && !m.done {
 		if i := m.idx(c.pid); i >= 0 {

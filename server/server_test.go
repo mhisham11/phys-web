@@ -421,3 +421,63 @@ func TestDeclineAndForfeit(t *testing.T) {
 		t.Fatalf("no point for forfeit win: %v", end["you"])
 	}
 }
+
+func TestSamePlayerTwoTabsStayConnected(t *testing.T) {
+	oldTTL, oldGrace := challengeTTL, reconnectGrace
+	challengeTTL, reconnectGrace = 5*time.Second, time.Second
+	t.Cleanup(func() { challengeTTL, reconnectGrace = oldTTL, oldGrace })
+
+	_, srv := newTestServer(t)
+	tab1 := dialWS(t, wsURL(srv))
+	tab2 := dialWS(t, wsURL(srv))
+	const pid = "tabby-000001"
+
+	tab1.send(map[string]any{"t": "hello", "pid": pid, "name": "Tabby"})
+	tab1.waitFor("welcome", 2*time.Second)
+	tab2.send(map[string]any{"t": "hello", "pid": pid, "name": "Tabby"})
+	tab2.waitFor("welcome", 2*time.Second)
+
+	// both sockets keep receiving presence broadcasts: the old one is not kicked
+	tab1.send(map[string]any{"t": "ping"})
+	tab1.waitFor("pong", 2*time.Second)
+	tab2.send(map[string]any{"t": "ping"})
+	tab2.waitFor("pong", 2*time.Second)
+
+	// one player online, two sockets
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pres := tab1.waitFor("presence", 2*time.Second)
+		if len(pres["online"].([]any)) == 1 {
+			break
+		}
+	}
+	pres := tab1.waitFor("presence", 2*time.Second)
+	_ = pres
+
+	// close one tab: the player stays online through the other socket
+	_ = tab1.conn.Close()
+	time.Sleep(150 * time.Millisecond)
+	tab2.send(map[string]any{"t": "ping"})
+	tab2.waitFor("pong", 2*time.Second)
+
+	// and still shows up in the lobby for someone else
+	other := dialWS(t, wsURL(srv))
+	other.send(map[string]any{"t": "hello", "pid": "other-000002", "name": "Other"})
+	w := other.waitFor("welcome", 2*time.Second)
+	if names := onlineNames(w["online"]); !names["Tabby"] {
+		t.Fatalf("player dropped off presence after closing one tab: %v", names)
+	}
+}
+
+func onlineNames(v any) map[string]bool {
+	out := map[string]bool{}
+	list, _ := v.([]any)
+	for _, it := range list {
+		if m, ok := it.(map[string]any); ok {
+			if n, ok := m["name"].(string); ok {
+				out[n] = true
+			}
+		}
+	}
+	return out
+}
