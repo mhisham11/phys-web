@@ -1282,6 +1282,15 @@ sup, sub { font-size: .68em; line-height: 0; }
    AI TUTOR DRAWER
    ============================================================ */
 .ask-btn { gap: 6px; }
+.ask-btn.live::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow: 0 0 0 3px rgba(138, 201, 143, .14);
+  flex: none;
+}
+.ask-btn.live .ask-mark { color: var(--good); border-color: rgba(138, 201, 143, .45); }
 .ask-mark {
   font: 600 8.5px/1 var(--mono);
   letter-spacing: .12em;

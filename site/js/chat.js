@@ -57,6 +57,8 @@ async function chatCheckConfig() {
   }
   const refs = chatRefs();
   if (refs.model) refs.model.textContent = CHAT.enabled ? (CHAT.model || 'model') : (CHAT.enabled === false ? 'not connected' : '…');
+  if (refs.toggle) refs.toggle.classList.toggle('live', CHAT.enabled === true);
+  if (refs.toggle) refs.toggle.title = CHAT.enabled ? 'Ask the study assistant (live)' : 'Ask the study assistant (needs a key in .env)';
   chatSyncForm();
   chatRender();
 }
