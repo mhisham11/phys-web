@@ -1759,6 +1759,23 @@ function renderAbout() {
             third-party script.</p>
         </section>
 
+        <section class="about-block" id="disclaimer">
+          <h2>Disclaimer</h2>
+          <p>Formula Lab is an independent revision aid. It is not affiliated with, endorsed by or connected to Cambridge
+            Assessment International Education; “Cambridge IGCSE” is a trademark of its owner and is used here only to
+            say which syllabus the formulas are mapped to.</p>
+          <p>Everything here is provided for general study information only, as-is and without warranty of any kind. It is
+            written and checked with care, but no guarantee is given that the formulas, worked examples, quiz questions or
+            links are complete, accurate or up to date — syllabuses do change. Always check against the official 0625
+            syllabus for your exam series, your textbook and your teacher. The AI tutor can be wrong; do not rely on it as
+            a sole source.</p>
+          <p>Use of this site is at your own risk. To the fullest extent permitted by law, the author accepts no liability
+            for any loss, damage, lost marks or other consequences arising from its use, from reliance on any content, or
+            from the server being unavailable. Nothing here is legal, medical or professional advice.</p>
+          <p>No accounts and no analytics. Progress stays in your browser; chat history stays on this server and can be
+            cleared in one click. The source is available under the licence in the repository.</p>
+        </section>
+
         <section class="about-block">
           <h2>Keyboard</h2>
           <ul class="about-keys">

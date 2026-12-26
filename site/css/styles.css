@@ -1353,6 +1353,9 @@ sup, sub { font-size: .68em; line-height: 0; }
 .about-meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
 .about-meta a:hover { text-decoration-color: var(--accent); }
 .about-fine { color: var(--faint); font-size: .74rem; line-height: 1.6; }
+.footer-legal { max-width: 78ch; margin-top: 10px; color: var(--faint); font-size: .74rem; line-height: 1.6; }
+.footer-legal a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+.footer-legal a:hover { text-decoration-color: var(--accent); color: var(--text); }
 .footer-credit a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
 .footer-credit a:hover { color: var(--text); text-decoration-color: var(--accent); }
 

@@ -74,6 +74,7 @@ function liveConnect() {
   LIVE.ws = ws;
   ws.onopen = () => {
     LIVE.retries = 0;
+    LIVE.status = 'online';
     liveSend({ t: 'hello', pid: LIVE.pid, name: LIVE.name || LIVE.nameDraft || '' });
   };
   ws.onmessage = (ev) => {
@@ -83,18 +84,20 @@ function liveConnect() {
   };
   ws.onclose = () => {
     if (LIVE.ws === ws) LIVE.ws = null;
-    LIVE.status = 'offline';
+    LIVE.status = 'reconnecting';
+    liveScheduleReconnect(); // sets the retry timer, bumps attempts and refreshes the pill
     updatePresenceUI();
     renderLiveIfVisible();
-    liveScheduleReconnect();
   };
   ws.onerror = () => { /* onclose handles it */ };
 }
 
 function liveScheduleReconnect() {
   if (LIVE.retryTimer) return;
-  const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(LIVE.retries++, 4)));
+  LIVE.retries += 1;
+  const delay = Math.min(30000, 1500 * Math.pow(2, Math.min(LIVE.retries - 1, 4)));
   LIVE.retryTimer = setTimeout(() => { LIVE.retryTimer = null; liveConnect(); }, delay);
+  updatePresenceUI();
 }
 
 /* -------------------------------------------------------------- messages */
@@ -268,9 +271,12 @@ function updatePresenceUI() {
   const text = $('#presenceText');
   const dot = $('#presenceDot');
   if (text) {
-    text.textContent = LIVE.status === 'online'
-      ? `${n} online`
-      : (LIVE.status === 'connecting' ? 'connecting' : 'offline');
+    let label = 'offline';
+    if (LIVE.status === 'online') label = `${n} online`;
+    else if (LIVE.status === 'connecting' || LIVE.retries === 0) label = 'connecting';
+    else if (LIVE.retries < 3) label = 'reconnecting';
+    else label = 'offline';
+    text.textContent = label;
   }
   if (dot) dot.className = 'presence-dot ' + (LIVE.status === 'online' ? (n > 1 ? 'live' : 'solo') : 'off');
   const badge = $('#heroOnline');

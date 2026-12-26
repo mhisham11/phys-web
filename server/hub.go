@@ -4,6 +4,7 @@ import (
 	crand "crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	mrand "math/rand"
 	"net"
 	"net/http"
@@ -31,9 +32,18 @@ const (
 	maxNameLen     = 18
 	leaderboardCap = 50
 
-	maxConnsPerIP = 12  // sockets a single address may hold open
-	maxTotalConns = 400 // hard ceiling for the whole box
+	maxConnsPerIP = 40   // sockets a single address may hold open
+	maxTotalConns = 1000 // hard ceiling for the whole box
 )
+
+// hostOnly strips a :port (and IPv6 brackets) from a Host header value.
+func hostOnly(h string) string {
+	h = strings.TrimSpace(h)
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		return strings.ToLower(host)
+	}
+	return strings.ToLower(strings.Trim(h, "[]"))
+}
 
 // clientIP is the real visitor address (nginx sets X-Real-IP for us).
 func clientIP(r *http.Request) string {
@@ -55,13 +65,26 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
 		origin := r.Header.Get("Origin")
 		if origin == "" {
-			return true
+			return true // scripts / tests — they still have to say hello with a valid id
 		}
 		u, err := url.Parse(origin)
 		if err != nil {
 			return false
 		}
-		return strings.EqualFold(u.Host, r.Host)
+		want := strings.ToLower(u.Hostname())
+		allowed := []string{hostOnly(r.Host)}
+		for _, h := range strings.Split(r.Header.Get("X-Forwarded-Host"), ",") {
+			if v := hostOnly(strings.TrimSpace(h)); v != "" {
+				allowed = append(allowed, v)
+			}
+		}
+		for _, a := range allowed {
+			if a != "" && a == want {
+				return true
+			}
+		}
+		log.Printf("ws: rejected origin %q (host %q, forwarded %q)", origin, r.Host, r.Header.Get("X-Forwarded-Host"))
+		return false
 	},
 }
 
