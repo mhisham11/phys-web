@@ -19,16 +19,16 @@
 
 /* ---------- tokens ---------- */
 :root {
-  --ink: #0b0b0a;
-  --ink-2: #0f0f0e;
-  --panel: #131312;
+  --ink: #0a0a09;
+  --ink-2: #111110;
+  --panel: #161615;
   --panel-2: #181816;
   --rule: rgba(237, 235, 228, .13);
   --rule-2: rgba(237, 235, 228, .28);
-  --text: #edebe4;
+  --text: #f0ede5;
   --dim: #a6a29a;
   --faint: #7a766e;
-  --accent: #ff5436;
+  --accent: #e35239;
   --accent-ink: #160a06;
   --good: #8ac98f;
   --bad: #f06a61;
@@ -230,7 +230,7 @@ kbd {
 .btn:hover { background: rgba(237, 235, 228, .07); border-color: var(--text); }
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 620; }
-.btn.primary:hover { background: #ff6b50; border-color: #ff6b50; }
+.btn.primary:hover { background: #f0644b; border-color: #f0644b; }
 .btn.ghost { border-color: transparent; color: var(--dim); }
 .btn.ghost:hover { color: var(--text); background: rgba(237, 235, 228, .05); }
 .btn.small { height: 30px; padding: 0 10px; font-size: .77rem; }
@@ -286,7 +286,7 @@ kbd {
   transition: color .15s, border-color .15s, background .15s;
 }
 .pill:hover { color: var(--text); border-color: var(--rule-2); }
-.pill.active { border-color: var(--accent); color: var(--text); background: rgba(255, 84, 54, .09); }
+.pill.active { border-color: var(--accent); color: var(--text); background: rgba(227, 82, 57, .09); }
 .pill .cnt { font: 500 9.5px/1 var(--mono); color: var(--faint); }
 .pill.active .cnt { color: var(--dim); }
 
@@ -598,10 +598,10 @@ sup, sub { font-size: .68em; line-height: 0; }
   stroke-linejoin: miter;
   transition: fill .15s, stroke .15s;
 }
-.tri-part:hover polygon { fill: rgba(255, 84, 54, .08); stroke: var(--accent); }
+.tri-part:hover polygon { fill: rgba(227, 82, 57, .08); stroke: var(--accent); }
 .tri-part:focus-visible { outline: none; }
-.tri-part:focus-visible polygon { fill: rgba(255, 84, 54, .1); stroke: var(--accent); }
-.tri-part.active polygon { fill: rgba(255, 84, 54, .13); stroke: var(--accent); stroke-width: 1.5; }
+.tri-part:focus-visible polygon { fill: rgba(227, 82, 57, .1); stroke: var(--accent); }
+.tri-part.active polygon { fill: rgba(227, 82, 57, .13); stroke: var(--accent); stroke-width: 1.5; }
 .tri-sym { font-family: var(--math); fill: #f6f4ed; text-anchor: middle; pointer-events: none; }
 .tri-nm { font-family: var(--font); font-size: 10.5px; letter-spacing: .02em; fill: var(--faint); text-anchor: middle; pointer-events: none; }
 .tri-part.active .tri-nm { fill: var(--dim); }
@@ -938,7 +938,7 @@ sup, sub { font-size: .68em; line-height: 0; }
   flex: none;
   margin-top: 2px;
 }
-.toggle.on { border-color: var(--accent); background: rgba(255, 84, 54, .07); }
+.toggle.on { border-color: var(--accent); background: rgba(227, 82, 57, .07); }
 .toggle.on .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 .quiz-card { max-width: 840px; margin: 0 auto; padding: 28px 26px 22px; }
@@ -1081,7 +1081,7 @@ sup, sub { font-size: .68em; line-height: 0; }
   padding: 16px 18px;
   margin-bottom: 16px;
   border: 1px solid var(--accent);
-  background: rgba(255, 84, 54, .08);
+  background: rgba(227, 82, 57, .08);
 }
 .cb-title { margin: 5px 0 0; font-size: .93rem; line-height: 1.45; }
 .cb-title b { font-weight: 620; }
