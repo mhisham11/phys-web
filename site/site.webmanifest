@@ -1,0 +1,12 @@
+{
+  "name": "Formula Lab — IGCSE Physics 0625",
+  "short_name": "Formula Lab",
+  "description": "Every formula for Cambridge IGCSE Physics 0625: pyramids, flashcards, quiz and toolkit.",
+  "start_url": "/#/formulas",
+  "display": "standalone",
+  "background_color": "#070a11",
+  "theme_color": "#070a11",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

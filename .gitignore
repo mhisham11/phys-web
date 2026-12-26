@@ -1,0 +1,7 @@
+.env
+data/*
+!data/.gitkeep
+shots/
+tools/__pycache__/
+server/server
+*.swp
