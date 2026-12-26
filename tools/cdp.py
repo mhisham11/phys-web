@@ -364,8 +364,8 @@ def main():
         time.sleep(1.0)
         b.drain(0.2)
         # types: turn all off except calc
-        for t in ["formula", "arrange", "unit", "symbol"]:
-            if b.js(f"quiz.types['{t}']"):
+        for t in b.js("Object.keys(quiz.types)"):
+            if t != "calc" and b.js(f"quiz.types['{t}']"):
                 b.js(f"document.querySelector('[data-type=\"{t}\"]').click()")
                 time.sleep(0.12)
         if not b.js("quiz.types['calc']"):

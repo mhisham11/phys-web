@@ -1094,7 +1094,7 @@ function bindStudy() {
 const quiz = {
   screen: 'setup', // setup | question | done
   count: 10,
-  types: { formula: true, arrange: true, unit: true, symbol: true, calc: false },
+  types: { formula: true, arrange: true, wrong: true, unit: true, symbol: true, calc: false },
   qs: [],
   idx: 0,
   score: 0,
@@ -1204,98 +1204,18 @@ const CALC_GENS = [
   }
 ];
 
-function qFormula() {
-  const e = pick(E);
-  const sameTopic = shuffle(E.filter((x) => x.id !== e.id && x.topic === e.topic && strip(x.formula) !== strip(e.formula)));
-  const others = shuffle(E.filter((x) => x.id !== e.id && strip(x.formula) !== strip(e.formula)));
-  const opts = [];
-  const seen = new Set([strip(e.formula)]);
-  for (const c of [...sameTopic, ...others]) {
-    if (opts.length >= 3) break;
-    const k = strip(c.formula);
-    if (seen.has(k)) continue;
-    seen.add(k); opts.push({ html: c.formula, ok: false });
-  }
-  const options = shuffle([{ html: e.formula, ok: true }, ...opts]);
-  return {
-    kind: 'Formula', entryId: e.id,
-    prompt: `Which equation gives <b>${esc(e.name)}</b>?`,
-    options,
-    explain: `${e.name}: ${e.desc}`
-  };
-}
+/* ------------------------------------------------------------
+   Multiple-choice builders live in js/qgen.js, so the solo quiz
+   and the live-duel bank (tools/gen_quiz.cjs) ask the same style
+   of question: every wrong option is a near-miss of the answer.
+   ------------------------------------------------------------ */
+const QG = QGen.create({ FORMULAS: E, F, strip, esc, random: Math.random });
 
-function qArrange() {
-  const e = pick(TRI_ENTRIES);
-  const t = e.tri.top, l = e.tri.left, r = e.tri.right;
-  const part = pick(['top', 'right', 'top', 'right', 'left']);
-  let correct, wrongs, subject, subjectName;
-  if (part === 'top') {
-    correct = `${t[0]} = ${l[0]} × ${r[0]}`;
-    wrongs = [`${t[0]} = ${l[0]} ÷ ${r[0]}`, `${t[0]} = ${r[0]} ÷ ${l[0]}`, `${t[0]} = ${l[0]} + ${r[0]}`];
-    subject = t[0]; subjectName = t[1];
-  } else if (part === 'right') {
-    correct = `${r[0]} = ${F(t[0], l[0])}`;
-    wrongs = [`${r[0]} = ${t[0]} × ${l[0]}`, `${r[0]} = ${l[0]} ÷ ${t[0]}`, `${r[0]} = ${t[0]} + ${l[0]}`];
-    subject = r[0]; subjectName = r[1];
-  } else {
-    correct = `${l[0]} = ${F(t[0], r[0])}`;
-    wrongs = [`${l[0]} = ${t[0]} × ${r[0]}`, `${l[0]} = ${r[0]} ÷ ${t[0]}`, `${l[0]} = ${t[0]} + ${r[0]}`];
-    subject = l[0]; subjectName = l[1];
-  }
-  const options = shuffle([{ html: correct, ok: true }, ...wrongs.map((w) => ({ html: w, ok: false }))]);
-  const word = formsOf(e).find((f) => f.part === part).word;
-  return {
-    kind: 'Rearranging', entryId: e.id,
-    prompt: `Rearrange <span class="inline-f">${e.formula}</span> to make <b>${subject}</b> the subject.`,
-    options,
-    explain: `Make ${subjectName} the subject: ${word}`
-  };
-}
-
-function qUnit() {
-  const pool = [];
-  E.forEach((e) => (e.symbols || []).forEach((s) => { if (s.u && s.u !== '—' && strip(s.u).length <= 14) pool.push({ e, s }); }));
-  const { e, s } = pick(pool);
-  const correctU = strip(s.u);
-  const otherUnits = [];
-  const seen = new Set([correctU]);
-  shuffle(pool).forEach((p) => {
-    const u = strip(p.s.u);
-    if (!seen.has(u) && otherUnits.length < 12) { seen.add(u); otherUnits.push(p.s.u); }
-  });
-  const options = shuffle([{ html: `<span class="opt-text">${esc(s.u)}</span>`, ok: true },
-    ...shuffle(otherUnits).slice(0, 3).map((u) => ({ html: `<span class="opt-text">${esc(u)}</span>`, ok: false }))]);
-  return {
-    kind: 'Units', entryId: e.id,
-    prompt: `What is the unit of <b>${s.s}</b> (${esc(s.m)})?`,
-    options,
-    explain: `${e.name}: ${s.s} is the ${s.m}, measured in ${s.u}.`
-  };
-}
-
-function qSymbol() {
-  const withSyms = E.filter((e) => (e.symbols || []).length >= 2);
-  const e = pick(withSyms);
-  const s = pick(e.symbols);
-  const correct = s.m;
-  const others = [];
-  const seen = new Set([correct.trim().toLowerCase()]);
-  shuffle(E).forEach((x) => {
-    (x.symbols || []).forEach((sy) => {
-      const m = sy.m.trim().toLowerCase();
-      if (!seen.has(m) && others.length < 14) { seen.add(m); others.push(sy.m); }
-    });
-  });
-  const options = shuffle([{ html: `<span class="opt-text">${esc(correct)}</span>`, ok: true },
-    ...shuffle(others).slice(0, 3).map((m) => ({ html: `<span class="opt-text">${esc(m)}</span>`, ok: false }))]);
-  return {
-    kind: 'Symbols', entryId: e.id,
-    prompt: `In <span class="inline-f">${e.formula}</span>, what does <b>${s.s}</b> stand for?`,
-    options,
-    explain: `${e.name}: ${s.s} = ${correct}${s.u && s.u !== '—' ? `, measured in ${s.u}` : ''}.`
-  };
-}
+const qFormula = () => QG.qFormula();
+const qArrange = () => QG.qArrange();
+const qWrong = () => QG.qWrong();
+const qUnit = () => QG.qUnit();
+const qSymbol = () => QG.qSymbol();
 
 function qCalc() {
   const g = pick(CALC_GENS)();
@@ -1305,7 +1225,7 @@ function qCalc() {
 function buildQuiz() {
   const enabled = Object.keys(quiz.types).filter((k) => quiz.types[k]);
   if (!enabled.length) return false;
-  const gens = { formula: qFormula, arrange: qArrange, unit: qUnit, symbol: qSymbol, calc: qCalc };
+  const gens = { formula: qFormula, arrange: qArrange, wrong: qWrong, unit: qUnit, symbol: qSymbol, calc: qCalc };
   const qs = [];
   const seenPrompts = new Set();
   let guard = 0;
@@ -1335,8 +1255,9 @@ function renderQuizSetup(root) {
   const types = [
     ['formula', 'Name → formula', '“Which equation gives density?”'],
     ['arrange', 'Rearranging', 'Make a different symbol the subject'],
-    ['unit', 'Units', 'What is the unit of a quantity?'],
-    ['symbol', 'Symbols', 'What does a symbol stand for?'],
+    ['wrong', 'Which is not equivalent?', 'Three rearrangements, one trap'],
+    ['unit', 'Units', 'Unit algebra — N to kg m/s², kW h to J'],
+    ['symbol', 'Symbols', 'The same letter in a different equation'],
     ['calc', 'Calculations', 'Numerical questions with working']
   ];
   root.innerHTML = `
@@ -1344,7 +1265,9 @@ function renderQuizSetup(root) {
       <p class="eyebrow"><span class="pulse"></span> Quiz mode</p>
       <h1>Test yourself, <span class="grad">get instant feedback.</span></h1>
       <p class="lede">Multiple-choice and numerical questions generated from the whole 0625 formula set.
-        Wrong answers come back at the end with an explanation.</p>
+        The wrong options are near-misses — a flipped fraction, ÷ for ×, a dropped square, the same
+        letter meaning something else — so read every option. Wrong answers come back at the end with an
+        explanation.</p>
     </div>
     <div class="panel setup quiz-setup">
       <div class="field">
