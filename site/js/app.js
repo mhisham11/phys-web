@@ -50,6 +50,7 @@ const state = {
   list: 'all',
   q: '',
   blur: false,
+  expanded: store.get('expanded', {}),
   star: store.get('star', {}),
   prog: store.get('prog', {})
 };
@@ -157,6 +158,8 @@ function showView(view) {
 
 function focusCard(id) {
   state.topic = 'all'; state.level = 'all'; state.list = 'all'; state.q = '';
+  const target = BY_ID.get(id);
+  if (target) { state.expanded[target.topic] = true; store.set('expanded', state.expanded); }
   const input = $('#search');
   if (input) input.value = '';
   renderSidebar(); renderCards();
@@ -220,6 +223,7 @@ function renderToolbar() {
       <kbd class="search-kbd">/</kbd>
     </div>
     <div class="toolbar-right">
+      <button class="btn small" id="expandAll" hidden>Expand all</button>
       <button class="btn small" id="blurToggle" aria-pressed="false" title="Hide every formula until you hover or tap it">Blur answers</button>
       <button class="btn small mobile-filters" id="filtersToggle">Filters</button>
       <span id="count" class="count"></span>
@@ -455,12 +459,58 @@ function groupHeadHTML(t, count) {
 
 function sig() { return JSON.stringify([state.prog, state.star]); }
 
+function treeMode() {
+  return state.topic === 'all' && state.level === 'all' && state.list === 'all' && !state.q;
+}
+
+function allTopicsOpen() {
+  return TOPICS.every((t) => !E.some((e) => e.topic === t.id) || state.expanded[t.id]);
+}
+
+function syncExpandBtn() {
+  const btn = $('#expandAll');
+  if (!btn) return;
+  btn.hidden = !treeMode();
+  const allOpen = allTopicsOpen();
+  btn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+  btn.setAttribute('aria-pressed', String(allOpen));
+}
+
+function toggleTree(id, head) {
+  const open = !state.expanded[id];
+  if (open) state.expanded[id] = true; else delete state.expanded[id];
+  store.set('expanded', state.expanded);
+  const topicEl = head && head.closest('.tree-topic');
+  if (topicEl) {
+    topicEl.classList.toggle('open', open);
+    head.setAttribute('aria-expanded', String(open));
+    const body = topicEl.querySelector('.tree-body');
+    if (body) body.hidden = !open;
+    syncExpandBtn();
+    return;
+  }
+  renderCards();
+}
+
+function toggleAllTopics() {
+  const allOpen = allTopicsOpen();
+  state.expanded = {};
+  if (!allOpen) TOPICS.forEach((t) => { if (E.some((e) => e.topic === t.id)) state.expanded[t.id] = true; });
+  store.set('expanded', state.expanded);
+  renderCards();
+}
+
 function renderCards() {
   state._sig = sig();
   const list = visibleEntries();
   const wrap = $('#cards');
   const count = $('#count');
+  const tree = treeMode();
+
   wrap.classList.toggle('blur-all', !!state.blur);
+  wrap.classList.toggle('tree-mode', tree);
+  syncExpandBtn();
+
   if (count) {
     count.textContent = (list.length === TOTAL ? `${TOTAL} formulas` : `${list.length} of ${TOTAL} formulas`) + (state.blur ? ' · blur on' : '');
   }
@@ -477,6 +527,28 @@ function renderCards() {
       </div>`;
     return;
   }
+
+  if (tree) {
+    wrap.innerHTML = TOPICS.map((t) => {
+      const entries = list.filter((e) => e.topic === t.id);
+      if (!entries.length) return '';
+      const open = !!state.expanded[t.id];
+      return `<section class="tree-topic ${open ? 'open' : ''}" style="--accent:${t.color}">
+        <button class="tree-head" type="button" data-tree="${t.id}" aria-expanded="${open}" aria-controls="tree-${t.id}">
+          <span class="gh-num">${t.num ? String(t.num).padStart(2, '0') : '··'}</span>
+          <h2 class="gh-name">${esc(t.name)}</h2>
+          <span class="gh-rule"></span>
+          <span class="gh-count">${entries.length} formula${entries.length === 1 ? '' : 's'}</span>
+          <span class="tree-chev" aria-hidden="true">+</span>
+        </button>
+        <div class="tree-body" id="tree-${t.id}" ${open ? '' : 'hidden'}>
+          <div class="tree-cards">${entries.map(cardHTML).join('')}</div>
+        </div>
+      </section>`;
+    }).join('');
+    return;
+  }
+
   let html = '';
   let lastTopic = null;
   let buf = [];
@@ -520,6 +592,8 @@ function bindFormulaView() {
   const cardsEl = $('#cards');
 
   cardsEl.addEventListener('click', (ev) => {
+    const treeHead = ev.target.closest('[data-tree]');
+    if (treeHead) { toggleTree(treeHead.dataset.tree, treeHead); return; }
     const card = ev.target.closest('.card');
     if (!card) {
       if (ev.target.closest('#clearFilters')) { clearFilters(); }
@@ -628,6 +702,7 @@ function bindFormulaView() {
       const v = $('#view-formulas');
       v.classList.toggle('show-sidebar');
     }
+    if (ev.target.closest('#expandAll')) { toggleAllTopics(); }
     if (ev.target.closest('#blurToggle')) {
       state.blur = !state.blur;
       const btn = $('#blurToggle');
@@ -1697,11 +1772,18 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 
+let _printTreeBackup = null;
 window.addEventListener('beforeprint', () => {
   $$('details').forEach((d) => { d.dataset.wasOpen = d.open ? '1' : ''; d.open = true; });
+  if (state.view === 'formulas' && treeMode()) {
+    _printTreeBackup = Object.assign({}, state.expanded);
+    TOPICS.forEach((t) => { state.expanded[t.id] = true; });
+    renderCards();
+  }
 });
 window.addEventListener('afterprint', () => {
   $$('details').forEach((d) => { if (d.dataset.wasOpen !== '1') d.open = false; });
+  if (_printTreeBackup) { state.expanded = _printTreeBackup; _printTreeBackup = null; renderCards(); }
 });
 
 function init() {
